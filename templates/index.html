@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flask To-Do List</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+</head>
+<body>
+    <div class="container">
+        <div class="nav">
+            {% if current_user.is_authenticated %}
+                <span class="welcome">Welcome, {{ current_user.username }}</span>
+                <a href="{{ url_for('logout') }}" class="link-btn">Logout</a>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="link-btn">Login</a>
+                <a href="{{ url_for('register') }}" class="link-btn">Register</a>
+            {% endif %}
+        </div>
+        <h1><i class="fa-regular fa-square-check"></i>  ToDo List</h1>
+        <p class="task-count">{{ pending_count }} Tasks pending, {{ completed_count }} Completed</p>
+        <!-- Add Task Form + Clear Completed -->
+        <div class="add-row">
+            <form action="{{ url_for('add_task') }}" method="POST" class="add-form">
+                <input type="text" name="title" placeholder="Enter new task..." maxlength="200" required autocomplete="off" autofocus>
+                <button type="submit" class="add-btn">Add</button>
+            </form>
+        </div>
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-area">
+            {% for cat, msg in messages %}
+            <div class="flash {{ cat }}">{{ msg }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        <!-- Pending Tasks -->
+        <ul class="task-list">
+            {% for task in tasks %}
+            <li class="task-item" data-id="{{ task.id }}">
+                <form action="{{ url_for('toggle_task', id=task.id) }}" method="get" class="inline-form">
+                    <input type="checkbox" onChange="this.form.submit()">
+                </form>
+
+                <span class="task-text" ondblclick="enableEdit(this)">{{ task.title }}</span>
+
+                <input type="text" class="edit-input" value="{{ task.title }}" style="display:none"
+                    data-id="{{ task.id }}"
+                    onblur="saveEdit(this)"
+                    onkeypress="if(event.key==='Enter'){ saveEdit(this); }">
+
+                <div class="actions">
+                    <button class="edit-btn" onclick="startEdit(this); return false;">
+                        <i class="fa-regular fa-pen-to-square"></i>
+                    </button>
+                    <a href="{{ url_for('delete_task', id=task.id) }}" class="delete-btn">
+                        <i class="fas fa-trash"></i>
+                        </a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <!-- Completed Tasks -->
+        {% if completed_tasks %}
+        <h4 class="task-count">Completed Tasks</h4>
+        <ul class="task-list completed-list">
+            {% for task in completed_tasks %}
+            <li class="task-item completed" data-id="{{ task.id }}">
+                <form action="{{ url_for('toggle_task', id=task.id) }}" method="get" class="inline-form">
+                    <input type="checkbox" onChange="this.form.submit()" checked>
+                </form>
+                <span class="task-text">{{ task.title }}</span>
+                <a href="{{ url_for('delete_task', id=task.id) }}" class="delete-btn">
+                    <i class="fas fa-trash"></i>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+    <script>
+        // start inline edit
+        function startEdit(btn) {
+        const li = btn.closest('.task-item');
+        const text = li.querySelector('.task-text');
+        const input = li.querySelector('.edit-input');
+        text.style.display = 'none';
+        input.style.display = 'inline-block';
+        input.focus();
+
+        // Move cursor to end of text
+        const val = input.value;
+        input.value = ''; 
+        input.value = val; 
+    }
+            
+        //double click on text to edit
+        function enableEdit(el) {
+        const input = el.nextElementSibling;
+        el.style.display = 'none';
+        input.style.display = 'inline-block';
+        input.focus();
+
+        // Move cursor to end of text
+        const val = input.value;
+        input.value = '';
+        input.value = val;
+    }
+
+      
+        // save edit via AJAX
+        function saveEdit(input) {
+            const newValue = input.value.trim();
+            const id = input.dataset.id;
+            if (newValue === '') return;
+            fetch(`/edit/${id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `title=${encodeURIComponent(newValue)}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const text = input.previousElementSibling;
+                    text.textContent = newValue;
+                    text.style.display = 'inline';
+                    input.style.display = 'none';
+                } else {
+                    alert(data.error || 'Could not save');
+                }
+            })
+            .catch(() => alert('Network error'));
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const li = btn.closest('.task-item');
+                    li.classList.add('removing');
+                    setTimeout(() => { window.location.href = btn.href; }, 300);
+                });
+            });
+            document.querySelectorAll('.task-item').forEach(item => item.classList.add('added'));
+        });
+    </script>
+</body>
+</html>

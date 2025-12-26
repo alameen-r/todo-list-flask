@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+instance/
+.env
+tempCodeRunnerFile.py
+
+# Flask
+instance/
+*.sqlite3
+*.db
+.env
+env/
+
+# Vercel / Deployment
+.vercel/
+node_modules/
+
+# IDE
+.vscode/
+tempCodeRunnerFile.py
+
+
